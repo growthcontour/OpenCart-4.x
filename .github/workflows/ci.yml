@@ -1,0 +1,49 @@
+New-Item -ItemType Directory -Force -Path ".github\workflows" | Out-Null
+
+@'
+name: Get Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Введіть RESET щоб підтвердити повне стирання історії'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.inputs.confirm == 'RESET'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Визначити гілку
+        id: branch
+        run: echo "name=${GITHUB_REF#refs/heads/}" >> "$GITHUB_OUTPUT"
+
+      - name: Стерти історію і force-push
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          set -euo pipefail
+          echo "Branch: $BRANCH"
+
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name  "github-actions[bot]"
+
+          git checkout --orphan temp
+          git add -A
+          git commit -m "update $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git branch -M "$BRANCH"
+          git push --force origin "$BRANCH"
+'@ | Set-Content -Encoding utf8 ".github\workflows\get-update.yml"
